@@ -1,0 +1,120 @@
+= 7.1 CI/CD with Tekton
+
+You have a working app and a test suite.
+The last step is making sure the tests run automatically every time someone changes the app or its prompts — and that a failing test blocks deployment.
+
+Tekton is a Kubernetes-native CI/CD framework.
+Pipelines are defined as YAML resources in the cluster, executed as Pods, and triggered by Git events.
+No external CI server required.
+
+== The Pipeline
+
+The Jadran Air pipeline has four stages:
+
+[source,text]
+----
+git-clone → build-image → run-promptfoo-tests → deploy
+                                  │
+                              FAIL? → stop, notify
+                              PASS? → continue to deploy
+----
+
+== Deploy the Pipeline
+
+[source,bash]
+----
+oc apply -f manifests/07-tekton-pipeline.yaml
+----
+
+This creates:
+
+* A `Pipeline` resource with the four tasks
+* A `Task` for running Promptfoo against the staging deployment
+* A `PipelineRun` template you trigger manually in this module
+* An `EventListener` and `TriggerTemplate` for Git webhook integration
+
+== Trigger a Pipeline Run
+
+[source,bash]
+----
+oc create -f - <<EOF
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: jadranair-pipeline-run-
+spec:
+  pipelineRef:
+    name: jadranair-pipeline
+  params:
+    - name: git-url
+      value: https://github.com/your-org/wsc-open-ai-workshop
+    - name: git-revision
+      value: main
+    - name: image-tag
+      value: latest
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 1Gi
+EOF
+----
+
+Watch the run:
+
+[source,bash]
+----
+tkn pipelinerun logs --last -f
+----
+
+== Make a Test Fail Intentionally
+
+Edit the system prompt in `app/jadran/prompts.py` to remove the instruction about not inventing compensation amounts.
+Commit and trigger a new pipeline run.
+
+The `run-promptfoo-tests` task should fail at the EU261 compensation test, and the `deploy` task should not execute.
+
+This demonstrates the gate working: broken prompts don't reach production.
+
+Revert your change, commit, and re-trigger. The pipeline should go green.
+
+== The Tekton Task for Promptfoo
+
+The key task in `manifests/07-tekton-pipeline.yaml`:
+
+[source,yaml]
+----
+- name: run-promptfoo-tests
+  taskSpec:
+    steps:
+      - name: test
+        image: ghcr.io/promptfoo/promptfoo:latest
+        env:
+          - name: VLLM_URL
+            value: "http://vllm-server:8000"
+          - name: EMBED_URL
+            value: "http://embed-server:8000"
+          - name: OPENAI_BASE_URL
+            value: "http://embed-server:8000/v1"
+        script: |
+          cd /workspace/source/tests
+          promptfoo eval --config promptfooconfig.yaml --output /workspace/results/report.json
+          promptfoo eval check --input /workspace/results/report.json
+  runAfter: [build-image]
+----
+
+The `promptfoo eval check` command exits non-zero if any test fails, which causes the Tekton step to fail and stops the pipeline.
+
+[NOTE]
+====
+*Checkpoint* — You now have a complete AI feature delivery pipeline:
+develop → benchmark → test prompts → gate on results → deploy.
+Every step is Kubernetes-native and entirely open source.
+====
+
+---
+
+xref:08-conclusion.adoc[Finish: Conclusion →]

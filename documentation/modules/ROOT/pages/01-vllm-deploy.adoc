@@ -1,0 +1,94 @@
+= 1.2 Deploy vLLM
+
+vLLM is an open source LLM inference server designed for production.
+Its key features are *continuous batching* (handles many concurrent requests efficiently) and *PagedAttention* (manages GPU memory like an OS manages RAM pages).
+
+It exposes an OpenAI-compatible `/v1/chat/completions` API, so any client that can call OpenAI can point at vLLM with a single config change.
+
+== Why Not Keep Ollama?
+
+Ollama is excellent for local development.
+It is not designed for concurrent multi-user production load:
+
+* No continuous batching — each request is processed serially
+* No multi-GPU tensor parallelism
+* No Kubernetes-native health checks or autoscaling hooks
+
+vLLM handles all of these.
+The model weights are identical — you are just changing the server.
+
+== Deploy the Inference Server
+
+Apply the vLLM manifest for your namespace:
+
+[source,bash]
+----
+oc apply -f manifests/01-vllm-deployment.yaml
+----
+
+This deploys:
+
+* A `Deployment` running the vLLM container
+* A `Service` exposing port 8000
+* A `Route` for external HTTPS access
+* A `PersistentVolumeClaim` for model weight caching
+
+The manifest uses `ibm-granite/granite-3.3-8b-instruct` in INT4 quantization.
+The model weights are pre-cached on the node pool, so startup takes about 60 seconds.
+
+== Watch the Rollout
+
+[source,bash]
+----
+oc rollout status deployment/vllm-server -w
+----
+
+You will see:
+
+[source,text]
+----
+Waiting for deployment "vllm-server" rollout to finish: 0 of 1 updated replicas are available...
+deployment "vllm-server" successfully rolled out
+----
+
+== Save Your Endpoint
+
+[source,bash]
+----
+export VLLM_URL=https://$(oc get route vllm-server -o jsonpath='{.spec.host}')
+echo $VLLM_URL
+----
+
+[TIP]
+====
+Add `export VLLM_URL=...` to your shell session now.
+Every subsequent module uses this variable.
+====
+
+== The Manifest Explained
+
+Open `manifests/01-vllm-deployment.yaml` and look at the key environment variables:
+
+[cols="1,2",options="header"]
+|===
+| Variable | Value / Purpose
+
+| `MODEL_ID`
+| `ibm-granite/granite-3.3-8b-instruct` — the Hugging Face model ID
+
+| `QUANTIZATION`
+| `gptq` — INT4 quantization, halves GPU memory footprint
+
+| `MAX_MODEL_LEN`
+| `8192` — maximum context window in tokens
+
+| `SERVED_MODEL_NAME`
+| `granite-3.3-8b-instruct` — the name clients use in API requests
+
+| `ENABLE_AUTO_TOOL_CHOICE`
+| `true` — required for the MCP/agent module later
+|===
+
+---
+
+xref:01-vllm-verify.adoc[Next: Verify Inference →]

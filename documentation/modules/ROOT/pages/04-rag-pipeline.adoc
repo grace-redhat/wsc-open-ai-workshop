@@ -1,0 +1,79 @@
+= 4.1 RAG Pipeline
+
+The model knows about airlines in general.
+It does not know Jadran Air's specific policies, booking records, or claim history.
+Asking it about EU261 compensation under Jadran's specific contract terms will produce a plausible-sounding but potentially wrong answer.
+
+RAG (Retrieval-Augmented Generation) fixes this: fetch the relevant document chunks at query time, inject them into the prompt as context, and let the model reason over real data rather than training data.
+
+== How RAG Works
+
+[source,text]
+----
+Customer question
+      │
+      ▼
+Embed the question → 768-dim vector
+      │
+      ▼
+Search Milvus for top-K similar chunks
+(policy docs, booking records, claim history)
+      │
+      ▼
+Build prompt:
+  [system prompt]
+  [retrieved context chunks]
+  [customer question]
+      │
+      ▼
+Send to vLLM → grounded answer
+----
+
+== Ingestion Pipeline
+
+Before querying, Jadran Air's documents must be loaded into Milvus.
+A pre-built ingestion job processes three document types:
+
+* *Policy PDFs* — EU261 compensation rules, Jadran's baggage policy, rebooking terms
+* *FAQ documents* — common customer questions and approved answers
+* *Booking records* — sample anonymised booking history (CSV, last 90 days)
+
+Deploy and run:
+
+[source,bash]
+----
+oc apply -f manifests/03-milvus-and-ingest.yaml
+oc logs -f job/manifest-ingest
+----
+
+The job parses documents with `docling`, chunks them at 512 tokens with 50-token overlap, embeds each chunk with `nomic-embed-text`, and stores vectors in Milvus.
+Takes about 3 minutes.
+
+== What Is in the Dataset?
+
+[cols="1,2,2",options="header"]
+|===
+| Collection | Contents | Used for
+
+| `jadranair_policies`
+| EU261 text, baggage rules, rebooking terms, fare conditions
+| Policy Q&A, compensation queries
+
+| `jadranair_faqs`
+| 200 approved Q&A pairs from the existing FAQ portal
+| Common customer questions
+
+| `jadranair_bookings`
+| Sample anonymised booking records (PNR, route, status, passenger name)
+| Flight status queries, change requests
+|===
+
+[NOTE]
+====
+Three separate Milvus collections are used because they have different update cadences: policies change quarterly, FAQs monthly, bookings in real time.
+In Module 5, the MCP agent will query bookings live rather than from the vector store.
+====
+
+---
+
+xref:04-embeddings.adoc[Next: Embeddings & Milvus →]

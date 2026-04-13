@@ -1,0 +1,195 @@
+---
+# Tekton Pipeline — Jadran Air AI Workshop
+# Stages: git-clone → build-image → run-promptfoo-tests → deploy
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: jadranair-pipeline
+spec:
+  params:
+    - name: git-url
+      type: string
+      description: Workshop repo URL
+    - name: git-revision
+      type: string
+      default: main
+    - name: image-tag
+      type: string
+      default: latest
+  workspaces:
+    - name: source
+    - name: results
+  tasks:
+    # -------------------------------------------------------
+    # 1. Clone the repo
+    # -------------------------------------------------------
+    - name: git-clone
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+      workspaces:
+        - name: output
+          workspace: source
+
+    # -------------------------------------------------------
+    # 2. Build the container image
+    # -------------------------------------------------------
+    - name: build-image
+      runAfter: [git-clone]
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: IMAGE
+          value: "ghcr.io/your-org/wsc-jadranair-app:$(params.image-tag)"
+        - name: CONTEXT
+          value: app/
+        - name: DOCKERFILE
+          value: app/Dockerfile
+      workspaces:
+        - name: source
+          workspace: source
+
+    # -------------------------------------------------------
+    # 3. Run Promptfoo tests against staging
+    # -------------------------------------------------------
+    - name: run-promptfoo-tests
+      runAfter: [build-image]
+      taskSpec:
+        params:
+          - name: vllm-url
+            type: string
+          - name: embed-url
+            type: string
+        workspaces:
+          - name: source
+          - name: results
+        steps:
+          - name: eval
+            image: ghcr.io/promptfoo/promptfoo:latest
+            env:
+              - name: VLLM_URL
+                value: $(params.vllm-url)
+              - name: EMBED_URL
+                value: $(params.embed-url)
+              # Promptfoo uses OPENAI_BASE_URL for semantic-similarity embeddings
+              - name: OPENAI_BASE_URL
+                value: $(params.embed-url)/v1
+              - name: OPENAI_API_KEY
+                value: unused
+            script: |
+              #!/usr/bin/env sh
+              set -e
+              cd /workspace/source/tests
+              echo "Running Promptfoo evaluation..."
+              promptfoo eval \
+                --config promptfooconfig.yaml \
+                --output /workspace/results/report.json \
+                --no-cache
+              echo "Checking results..."
+              promptfoo eval check --input /workspace/results/report.json
+              echo "All tests passed."
+      params:
+        - name: vllm-url
+          value: "http://vllm-server:8000"
+        - name: embed-url
+          value: "http://embed-server:8000"
+      workspaces:
+        - name: source
+          workspace: source
+        - name: results
+          workspace: results
+
+    # -------------------------------------------------------
+    # 4. Deploy to production namespace
+    # -------------------------------------------------------
+    - name: deploy
+      runAfter: [run-promptfoo-tests]
+      taskSpec:
+        params:
+          - name: image-tag
+            type: string
+        steps:
+          - name: rollout
+            image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+            script: |
+              #!/usr/bin/env sh
+              set -e
+              oc set image deployment/jadranair-app \
+                jadranair-app=ghcr.io/your-org/wsc-jadranair-app:$(params.image-tag)
+              oc rollout status deployment/jadranair-app --timeout=5m
+              echo "Deployment complete."
+      params:
+        - name: image-tag
+          value: $(params.image-tag)
+---
+# EventListener for Git webhook triggers
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: jadranair-git-listener
+spec:
+  serviceAccountName: pipeline
+  triggers:
+    - name: on-push
+      bindings:
+        - ref: github-push-binding
+          kind: ClusterTriggerBinding
+      template:
+        ref: jadranair-trigger-template
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: jadranair-trigger-template
+spec:
+  params:
+    - name: git-revision
+    - name: git-repo-url
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: jadranair-pipeline-run-
+      spec:
+        pipelineRef:
+          name: jadranair-pipeline
+        params:
+          - name: git-url
+            value: $(tt.params.git-repo-url)
+          - name: git-revision
+            value: $(tt.params.git-revision)
+          - name: image-tag
+            value: $(tt.params.git-revision)
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 1Gi
+          - name: results
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 512Mi

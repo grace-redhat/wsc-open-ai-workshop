@@ -1,0 +1,56 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: guidellm-bench
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: wait-for-vllm
+          image: curlimages/curl:8.5.0
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for vLLM to be ready..."
+              until curl -sf http://vllm-server:8000/health; do
+                echo "vLLM not ready yet, retrying in 5s..."
+                sleep 5
+              done
+              echo "vLLM is ready."
+      containers:
+        - name: guidellm
+          image: ghcr.io/neuralmagic/guidellm:latest
+          command:
+            - guidellm
+            - benchmark
+            - --target
+            - "http://vllm-server:8000"
+            - --model
+            - "granite-3.3-8b-instruct"
+            - --data
+            - "prompt_tokens=128,output_tokens=256"
+            - --rate-type
+            - "sweep"
+            - --rate
+            - "1,5,10,20,50"
+            - --output-path
+            - "/results/report.json"
+            - --output-format
+            - "html,json"
+          volumeMounts:
+            - name: results
+              mountPath: /results
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+      volumes:
+        - name: results
+          emptyDir: {}

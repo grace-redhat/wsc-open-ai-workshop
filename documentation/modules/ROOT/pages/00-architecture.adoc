@@ -1,0 +1,96 @@
+= 0.3 Architecture Overview
+
+This is the target architecture you will build across the seven lab modules.
+Each module adds one layer.
+
+== Full Architecture
+
+[source,text]
+----
+                        ┌─────────────────────────────────────┐
+                        │           OpenShift Cluster          │
+                        │                                      │
+  ┌──────────────┐      │  ┌────────────┐   ┌──────────────┐  │
+  │  Python app  │──────┼─▶│ LangChain  │──▶│    vLLM      │  │
+  │  (FastAPI)   │      │  │  RAG/Agent │   │  (Granite 3) │  │
+  └──────────────┘      │  └─────┬──────┘   └──────────────┘  │
+                        │        │                             │
+                        │  ┌─────▼──────┐   ┌──────────────┐  │
+                        │  │   Milvus   │◀──│  nomic-embed │  │
+                        │  │ (vector DB)│   │  (embedder)  │  │
+                        │  └────────────┘   └──────────────┘  │
+                        │                                      │
+                        │  ┌────────────┐   ┌──────────────┐  │
+                        │  │ MCP Server │──▶│  Live APIs   │  │
+                        │  │  (tools)   │   │ flights/CRM  │  │
+                        │  └────────────┘   └──────────────┘  │
+                        │                                      │
+                        │  ┌────────────┐   ┌──────────────┐  │
+                        │  │  Promptfoo │   │   Tekton     │  │
+                        │  │ (testing)  │   │  (CI/CD)     │  │
+                        │  └────────────┘   └──────────────┘  │
+                        └─────────────────────────────────────┘
+----
+
+== Stack at a Glance
+
+[cols="1,2,3",options="header"]
+|===
+| Layer | Technology | Why open source?
+
+| Inference
+| vLLM
+| Production throughput, continuous batching, PagedAttention
+
+| Model
+| Granite 3.3 8B / Llama 3.2 8B
+| Apache 2.0 licensed, quantized builds on Red Hat HF org
+
+| Vector DB
+| Milvus
+| Cloud-native, Kubernetes-native operator
+
+| App framework
+| FastAPI + LangChain
+| Python-native, huge ecosystem, same language as most AI tooling
+
+| Benchmarking
+| GuideLLM
+| Open, reproducible, built for vLLM
+
+| Agent protocol
+| MCP (Model Context Protocol)
+| Open standard, growing tool ecosystem
+
+| Testing
+| Promptfoo
+| YAML-driven prompt regression testing, CLI + CI friendly
+
+| CI/CD
+| Tekton
+| Kubernetes-native pipelines, no external CI service needed
+
+| Platform
+| OpenShift / Kubernetes
+| Runs anywhere, self-managed, no vendor lock-in
+|===
+
+== The OpenAI-Compatible API
+
+vLLM exposes a `/v1/chat/completions` endpoint wire-compatible with the OpenAI API.
+Your Python app uses the `openai` library — just swap the `base_url`:
+
+[source,python]
+----
+# Local dev (Ollama)
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+# Production (vLLM on OpenShift)
+client = OpenAI(base_url=os.getenv("VLLM_URL") + "/v1", api_key="unused")
+----
+
+No other code changes. This is the key to avoiding vendor lock-in.
+
+---
+
+xref:01-lab-setup.adoc[Start Module 1: Deploy vLLM →]

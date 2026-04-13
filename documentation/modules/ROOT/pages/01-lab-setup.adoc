@@ -1,0 +1,73 @@
+= 1.1 Lab Setup
+
+Each attendee has a pre-provisioned namespace on the workshop OpenShift cluster.
+You will receive a credential slip (or screen URL) with your username and password at the start of the session.
+
+== What You Have
+
+* A dedicated namespace: `userXX-workshop` (XX = your assigned number)
+* An in-browser terminal already authenticated to the cluster
+* GPU-backed node pools shared across the class
+* Pre-pulled model images (no waiting for large downloads)
+
+[NOTE]
+====
+You do *not* need cluster-admin rights.
+All workshop resources are scoped to your namespace.
+If you see a permissions error on anything in `manifests/`, raise your hand.
+====
+
+== Step 1: Open the Terminal
+
+Navigate to the workshop URL on your credential slip.
+Click *Terminal* to open an in-browser shell.
+
+Verify you are in the right namespace:
+
+[source,bash]
+----
+oc project
+----
+
+Expected output:
+
+[source,text]
+----
+Using project "user01-workshop" on server "https://api.cluster.example.com:6443".
+----
+
+== Step 2: Clone the Workshop Repo
+
+[source,bash]
+----
+git clone https://github.com/your-org/wsc-open-ai-workshop
+cd wsc-open-ai-workshop
+----
+
+Verify the structure:
+
+[source,bash]
+----
+ls
+----
+
+[source,text]
+----
+app/        documentation/    manifests/    README.md
+----
+
+== Step 3: Set Your Environment Variables
+
+[source,bash]
+----
+export WORKSHOP_USER=$(oc whoami)
+export WORKSHOP_NS=$(oc project -q)
+echo "You are: $WORKSHOP_USER in namespace: $WORKSHOP_NS"
+----
+
+Keep this terminal open throughout the workshop.
+All subsequent commands assume you are inside the `wsc-open-ai-workshop` directory.
+
+---
+
+xref:01-vllm-deploy.adoc[Next: Deploy vLLM →]

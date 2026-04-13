@@ -1,0 +1,59 @@
+= 0.2 The Scenario: Meet Jadran Air
+
+Jadran Air is a regional airline headquartered in Zagreb, Croatia.
+They operate scheduled routes across the Adriatic, connecting Croatian coastal cities to major European hubs: Zagreb, Split, Dubrovnik, and Zadar to destinations like Frankfurt, London, Amsterdam, and Rome.
+
+Their engineering team maintains a Python-based booking and customer service platform built over the past four years.
+Agents in the call centre use it every day to handle flight changes, baggage claims, seat upgrades, and delay notifications.
+
+The developers have been running Ollama locally — using it to draft customer emails, summarise complaint threads, and answer internal policy questions.
+The demos are great.
+But the moment someone asks "can we put this in the call centre app?", the conversation stalls.
+
+== The Problems
+
+* A model running on one developer's laptop can't serve 80 call centre agents simultaneously
+* Agents need answers grounded in *Jadran Air's actual booking data* — not hallucinated flight times or policies
+* When a flight is delayed, the model should be able to look up affected passengers and *draft individual change notifications* — not just describe what a notification might look like
+* There is no way to verify the model's answers about policy or compensation rules are correct before they reach a customer
+
+[TIP]
+====
+*Your mission:* You are on Jadran Air's new AI platform team.
+By the end of this workshop you will have a running AI assistant that handles real customer service scenarios — grounded in live booking data, tested against policy documents, and deployed on Kubernetes infrastructure provided for this workshop.
+====
+
+== Scenarios You Will Build
+
+[cols="1,3",options="header"]
+|===
+| Scenario | What the AI does
+
+| Flight change request
+| Customer asks to move from JD-421 Zagreb→London to the next available morning flight. The assistant looks up availability, confirms the fare difference, and drafts a response.
+
+| Delay notification
+| JD-318 Split→Frankfurt is delayed 2h 45m. The assistant identifies all affected connecting passengers and drafts personalised email notifications.
+
+| Baggage claim follow-up
+| Customer references claim #BCR-2024-8821. The assistant retrieves the claim status and drafts a factual update email.
+
+| Policy question (RAG)
+| "Is a passenger entitled to EU261 compensation for a 3-hour delay on a domestic route?" The assistant answers from retrieved policy documents — not training data.
+|===
+
+== Why This Is Hard Without the Right Tools
+
+Without *RAG*, the model answers policy questions from training data, which may be outdated or wrong for Jadran's specific contracted terms.
+
+Without *agents*, the model can only describe what should happen — it can't look up flight JD-421 or retrieve claim #BCR-2024-8821.
+
+Without *benchmarking*, you don't know if the system holds up when 80 agents hit it at 09:00 Monday morning.
+
+Without *testing*, you don't know if the model is actually giving correct answers before it reaches a customer.
+
+This workshop fixes all four.
+
+---
+
+xref:00-architecture.adoc[Next: Architecture →]

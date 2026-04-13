@@ -1,0 +1,81 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jadranair-app
+  labels:
+    app: jadranair-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jadranair-app
+  template:
+    metadata:
+      labels:
+        app: jadranair-app
+    spec:
+      containers:
+        - name: jadranair-app
+          image: ghcr.io/your-org/wsc-jadranair-app:latest
+          env:
+            - name: VLLM_URL
+              value: "http://vllm-server:8000"
+            - name: VLLM_MODEL
+              value: "granite-3.3-8b-instruct"
+            - name: EMBED_URL
+              value: "http://embed-server:8000"
+            - name: EMBED_MODEL
+              value: "nomic-embed-text"
+            - name: MILVUS_HOST
+              value: "milvus-service"
+            - name: MILVUS_PORT
+              value: "19530"
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jadranair-app
+spec:
+  selector:
+    app: jadranair-app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: jadranair-app
+spec:
+  to:
+    kind: Service
+    name: jadranair-app
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

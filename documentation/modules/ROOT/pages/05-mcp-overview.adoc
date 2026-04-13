@@ -1,0 +1,77 @@
+= 5.1 MCP Overview
+
+RAG lets the model *read* Jadran Air's documents.
+MCP lets the model *act* — looking up a live booking, checking a flight status, or drafting and queuing a notification.
+
+MCP (Model Context Protocol) is an open protocol that standardises how AI models discover and invoke external tools.
+Any MCP-compatible client can use any MCP-compatible server without custom glue code.
+
+== How the Agent Loop Works
+
+[source,text]
+----
+Agent receives customer request
+          │
+          ▼
+      Model thinks: what do I need?
+          │
+          ├── Need live data? → call get_flight_status
+          │                          │
+          │                    result returned
+          │                          │
+          ├── Need booking?  → call get_booking
+          │
+          ├── Need policy?   → call search_policies (RAG)
+          │
+          └── Have enough?  → compose final answer
+----
+
+The model decides which tools to call and in what order.
+This is what makes it an *agent* rather than a fixed pipeline.
+
+== Tools in the Jadran Air MCP Server
+
+[cols="1,3",options="header"]
+|===
+| Tool | What it does
+
+| `get_flight_status`
+| Returns current status, gate, delay minutes for a flight number
+
+| `get_booking`
+| Returns passenger name, seat, fare class, and status for a PNR
+
+| `find_rebooking_options`
+| Returns next 3 available flights on a route with available seats and fare difference
+
+| `search_policies`
+| Semantic search over the Milvus policy collections (wraps the RAG retriever)
+
+| `draft_notification`
+| Generates a formatted customer notification email from flight + passenger data
+|===
+
+== RAG vs. Agent: When to Use Which
+
+[cols="1,1",options="header"]
+|===
+| Use RAG | Use Agent
+
+| Policy and FAQ questions
+| Live flight status queries
+
+| Questions about general procedures
+| Personalised booking changes
+
+| Historical data already ingested
+| Actions that require writing or sending
+
+| Low latency required
+| Multi-step reasoning over live data
+|===
+
+In practice the Jadran Air assistant uses *both*: the agent calls `search_policies` (RAG) when it needs document context, and calls live tools when it needs current data.
+
+---
+
+xref:05-mcp-build.adoc[Next: Build an Agent →]

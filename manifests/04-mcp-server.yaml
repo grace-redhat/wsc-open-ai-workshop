@@ -1,0 +1,208 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jadranair-mcp-server
+  labels:
+    app: jadranair-mcp-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jadranair-mcp-server
+  template:
+    metadata:
+      labels:
+        app: jadranair-mcp-server
+    spec:
+      containers:
+        - name: mcp-server
+          image: ghcr.io/your-org/wsc-mcp-server:latest
+          env:
+            - name: PORT
+              value: "3000"
+            - name: VLLM_URL
+              value: "http://vllm-server:8000"
+            - name: MILVUS_HOST
+              value: "milvus-service"
+            - name: FLIGHT_API_URL
+              value: "http://mock-flight-api:8080"
+            - name: CRM_API_URL
+              value: "http://mock-crm-api:8080"
+          ports:
+            - containerPort: 3000
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /tools
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jadranair-mcp-server
+spec:
+  selector:
+    app: jadranair-mcp-server
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: jadranair-mcp-server
+spec:
+  to:
+    kind: Service
+    name: jadranair-mcp-server
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+---
+# Mock flight status API
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-flight-api
+  labels:
+    app: mock-flight-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-flight-api
+  template:
+    metadata:
+      labels:
+        app: mock-flight-api
+    spec:
+      containers:
+        - name: mock-api
+          image: ghcr.io/your-org/wsc-mock-apis:latest
+          env:
+            - name: SERVICE
+              value: "flights"
+            - name: PORT
+              value: "8080"
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-flight-api
+spec:
+  selector:
+    app: mock-flight-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# Mock CRM / booking API
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-crm-api
+  labels:
+    app: mock-crm-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-crm-api
+  template:
+    metadata:
+      labels:
+        app: mock-crm-api
+    spec:
+      containers:
+        - name: mock-api
+          image: ghcr.io/your-org/wsc-mock-apis:latest
+          env:
+            - name: SERVICE
+              value: "crm"
+            - name: PORT
+              value: "8080"
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-crm-api
+spec:
+  selector:
+    app: mock-crm-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# Module 5: updated app deployment with MCP env var
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jadranair-app
+  labels:
+    app: jadranair-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jadranair-app
+  template:
+    metadata:
+      labels:
+        app: jadranair-app
+    spec:
+      containers:
+        - name: jadranair-app
+          image: ghcr.io/your-org/wsc-jadranair-app:step-05-agent
+          env:
+            - name: VLLM_URL
+              value: "http://vllm-server:8000"
+            - name: VLLM_MODEL
+              value: "granite-3.3-8b-instruct"
+            - name: EMBED_URL
+              value: "http://embed-server:8000"
+            - name: EMBED_MODEL
+              value: "nomic-embed-text"
+            - name: MILVUS_HOST
+              value: "milvus-service"
+            - name: MCP_URL
+              value: "http://jadranair-mcp-server:3000"
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"

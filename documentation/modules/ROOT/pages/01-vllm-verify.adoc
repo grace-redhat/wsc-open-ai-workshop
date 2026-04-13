@@ -1,0 +1,72 @@
+= 1.3 Verify Inference
+
+Before wiring the Java app, let's confirm the inference server is working by hitting its API directly.
+
+== Test the Chat Completions Endpoint
+
+[source,bash]
+----
+curl -s $VLLM_URL/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "granite-3.3-8b-instruct",
+    "messages": [
+      {"role": "user", "content": "What is a bill of lading? Answer in one sentence."}
+    ],
+    "max_tokens": 80
+  }' | jq '.choices[0].message.content'
+----
+
+You should get a concise definition of a bill of lading — a legal document between shipper and carrier.
+
+== Check the Models Endpoint
+
+[source,bash]
+----
+curl -s $VLLM_URL/v1/models | jq '.data[].id'
+----
+
+Expected:
+
+[source,text]
+----
+"granite-3.3-8b-instruct"
+----
+
+== Check Server Health
+
+[source,bash]
+----
+curl -s $VLLM_URL/health
+----
+
+Returns `200 OK` when the server is ready.
+
+[NOTE]
+====
+*Checkpoint* — If you got a sensible answer from the chat completions call, your vLLM server is working.
+You've just moved your Ollama use case to a multi-user production server without changing a single line of application code.
+The API shape is identical.
+====
+
+== Optional: Streaming Response
+
+vLLM supports server-sent events streaming, the same as OpenAI:
+
+[source,bash]
+----
+curl -s $VLLM_URL/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "granite-3.3-8b-instruct",
+    "messages": [{"role": "user", "content": "List 3 major Adriatic ports."}],
+    "max_tokens": 100,
+    "stream": true
+  }'
+----
+
+You will see tokens arrive incrementally as `data:` events — exactly what a streaming chat UI consumes.
+
+---
+
+xref:02-benchmark-intro.adoc[Start Module 2: Benchmarking →]

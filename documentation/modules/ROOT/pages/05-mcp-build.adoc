@@ -1,0 +1,127 @@
+= 5.2 Build an Agent
+
+== Step 1: Deploy the MCP Server
+
+[source,bash]
+----
+oc apply -f manifests/04-mcp-server.yaml
+oc rollout status deployment/jadranair-mcp-server -w
+----
+
+Verify the tools are available:
+
+[source,bash]
+----
+MCP_URL=https://$(oc get route jadranair-mcp-server -o jsonpath='{.spec.host}')
+curl -s $MCP_URL/tools | jq '[.tools[].name]'
+----
+
+Expected:
+
+[source,json]
+----
+["get_flight_status", "get_booking", "find_rebooking_options", "search_policies", "draft_notification"]
+----
+
+== Step 2: Wire the Agent in Python
+
+Check out the `step-05-agent` branch and open `app/jadran/agent.py`:
+
+[source,bash]
+----
+git checkout step-05-agent
+----
+
+[source,python]
+----
+from langchain_openai import ChatOpenAI
+from langchain_mcp_adapters.client import MultiServerMCPClient
+from langgraph.prebuilt import create_react_agent
+import os
+from .prompts import SYSTEM_PROMPT
+
+async def build_agent():
+    llm = ChatOpenAI(
+        base_url=os.getenv("VLLM_URL") + "/v1",
+        api_key="unused",
+        model=os.getenv("VLLM_MODEL"),
+        temperature=0.1,
+    )
+
+    # Connect to the MCP server and load its tools
+    mcp_client = MultiServerMCPClient({
+        "jadranair": {
+            "url": os.getenv("MCP_URL") + "/sse",
+            "transport": "sse",
+        }
+    })
+    tools = await mcp_client.get_tools()
+
+    # ReAct agent: reason + act loop
+    agent = create_react_agent(llm, tools, state_modifier=SYSTEM_PROMPT)
+    return agent
+----
+
+== Step 3: Add the Agent Endpoint
+
+In `app/main.py`, add alongside the existing `/api/ask` endpoint:
+
+[source,python]
+----
+from jadran.agent import build_agent
+
+agent = None
+
+@app.on_event("startup")
+async def startup():
+    global agent
+    agent = await build_agent()
+
+@app.post("/api/agent", response_model=AskResponse)
+async def ask_agent(req: AskRequest):
+    start = time.time()
+    result = await agent.ainvoke({"messages": [("human", req.question)]})
+    answer = result["messages"][-1].content
+    return AskResponse(answer=answer, duration_ms=int((time.time()-start)*1000))
+----
+
+== Step 4: Deploy and Test
+
+[source,bash]
+----
+oc apply -f manifests/04-app-deployment.yaml
+oc rollout status deployment/jadranair-app -w
+
+APP_URL=https://$(oc get route jadranair-app -o jsonpath='{.spec.host}')
+----
+
+Test a multi-step scenario:
+
+[source,bash]
+----
+curl -s -X POST "$APP_URL/api/agent" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "question": "Flight JD-318 Split to Frankfurt is delayed by 3 hours. Find all passengers with connecting flights and draft a rebooking notification for each one."
+  }' | jq -r '.answer'
+----
+
+Watch the server logs in another terminal:
+
+[source,bash]
+----
+oc logs -f deployment/jadranair-app
+----
+
+You will see the agent call `get_flight_status`, then `get_booking` for each affected passenger, then `find_rebooking_options`, then `draft_notification` — all decided by the model at runtime.
+
+[NOTE]
+====
+*Checkpoint* — The agent just handled a real airline operations scenario end-to-end:
+delay detected → affected passengers found → alternatives looked up → notifications drafted.
+All on open infrastructure, with a model you control.
+====
+
+---
+
+xref:06-testing.adoc[Start Module 6: Model Testing →]

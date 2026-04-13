@@ -1,0 +1,76 @@
+= 2.3 Tune & Quantize
+
+If the benchmark revealed a bottleneck, there are three levers to pull before scaling horizontally:
+
+[cols="1,3",options="header"]
+|===
+| Lever | Effect
+
+| *Quantization*
+| Use INT4 or INT8 weights to fit more model into GPU memory, increasing effective batch size
+
+| *Max model length*
+| Reduce the context window — if your use case doesn't need 128k tokens, don't allocate for it
+
+| *Tensor parallelism*
+| Spread the model across multiple GPUs (requires multi-GPU nodes; available in this workshop)
+|===
+
+== Switch to the Quantized Model
+
+[source,bash]
+----
+oc set env deployment/vllm-server \
+  MODEL_ID=ibm-granite/granite-3.3-8b-instruct-GPTQ \
+  QUANTIZATION=gptq \
+  MAX_MODEL_LEN=8192
+----
+
+Wait for the rollout:
+
+[source,bash]
+----
+oc rollout status deployment/vllm-server -w
+----
+
+== Re-Run the Benchmark
+
+Delete the previous job and run again:
+
+[source,bash]
+----
+oc delete job guidellm-bench
+oc apply -f manifests/02-guidellm-job.yaml
+oc logs -f job/guidellm-bench
+----
+
+== Compare Results
+
+Compare the new TTFT at concurrency=20 against your earlier baseline.
+
+Typical improvement from INT4 GPTQ quantization:
+
+* *~1.8× throughput increase* at the same GPU budget
+* *TTFT p95 drops below 3s* at concurrency=20 in most cases
+* Quality difference: minimal for instruction-following tasks like support Q&A
+
+[NOTE]
+====
+*Trade-off:* Quantization slightly reduces output quality.
+For Jadran's use case (grounded answers from retrieved documents), the quality impact is negligible because the model is following retrieved context, not relying on parametric knowledge.
+For creative generation tasks, the impact would be more visible.
+====
+
+== Checkpoint
+
+You now have:
+
+* A baseline benchmark (FP16 model)
+* A tuned benchmark (INT4 GPTQ model)
+* A repeatable, version-controlled benchmark you can run in CI whenever you change the model or configuration
+
+This is the "measure first" discipline that separates production AI from demo AI.
+
+---
+
+xref:03-rag-pipeline.adoc[Start Module 3: RAG →]

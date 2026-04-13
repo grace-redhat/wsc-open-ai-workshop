@@ -1,0 +1,42 @@
+= 0.1 Welcome
+
+Welcome to *From Laptop to Production: Open Source AI on Kubernetes*.
+
+This is a hands-on workshop. No long slide decks. Every module ends with something running on the cluster.
+
+== The Big Question
+
+Most developers who have used Ollama or LM Studio hit the same wall:
+
+[quote]
+____
+This works great locally. How do I get it off my laptop and into dev/staging/prod?
+____
+
+Many local tools have no clear scaling path, or lock you into a proprietary vendor the moment you need production performance.
+This workshop shows the fully open source path — from a model on your laptop to a benchmarked, tested, observable system on Kubernetes.
+
+We follow *Jadran Air*, a fictional Croatian airline, as it adds AI to its Python customer service platform.
+
+== What Makes This Different
+
+* *No OpenAI key required* — everything runs on models you control
+* *Python throughout* — FastAPI, LangChain, the `openai` SDK — the stack most AI developers already know
+* *Kubernetes-native* — real manifests, real cluster
+* *Measure before you ship* — GuideLLM benchmark before the app connects
+* *Test your prompts* — Promptfoo regression tests before you deploy
+* *Full production pattern* — RAG, agents, MCP tool calling, Tekton CI/CD
+
+== Your Cluster Access
+
+You will receive a credential slip with:
+
+* Your username (`userXX`)
+* A URL to the workshop terminal
+* A URL to the OpenShift AI dashboard (used in Module 4)
+
+Keep the terminal open throughout the session. All commands assume you are in the `wsc-open-ai-workshop` directory.
+
+---
+
+xref:00-scenario.adoc[Next: The Scenario →]

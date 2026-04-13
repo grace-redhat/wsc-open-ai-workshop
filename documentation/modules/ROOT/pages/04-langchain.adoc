@@ -1,0 +1,137 @@
+= 4.3 LangChain in the Python App
+
+LangChain handles the embed → retrieve → prompt → parse lifecycle.
+The Jadran Air app uses FastAPI as the web framework and LangChain for all AI logic.
+
+== Configure the App
+
+Update `app/.env` with your cluster endpoints:
+
+[source,bash]
+----
+VLLM_URL=https://<your-vllm-route>
+EMBED_URL=https://<your-embed-route>
+MILVUS_HOST=milvus-service
+VLLM_MODEL=granite-3.3-8b-instruct
+EMBED_MODEL=nomic-embed-text
+----
+
+== The RAG Chain
+
+Open `app/jadran/rag.py`:
+
+[source,python]
+----
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from langchain_milvus import Milvus
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnablePassthrough
+from langchain_core.output_parsers import StrOutputParser
+import os
+from .prompts import SYSTEM_PROMPT
+
+def build_rag_chain(collection_name: str = "jadranair_policies"):
+    # LLM — points at vLLM, not OpenAI
+    llm = ChatOpenAI(
+        base_url=os.getenv("VLLM_URL") + "/v1",
+        api_key="unused",
+        model=os.getenv("VLLM_MODEL"),
+        temperature=0.1,
+    )
+
+    # Embeddings — points at nomic-embed-text served by vLLM
+    embeddings = OpenAIEmbeddings(
+        base_url=os.getenv("EMBED_URL") + "/v1",
+        api_key="unused",
+        model=os.getenv("EMBED_MODEL"),
+    )
+
+    # Vector store retriever
+    vectorstore = Milvus(
+        embedding_function=embeddings,
+        collection_name=collection_name,
+        connection_args={"host": os.getenv("MILVUS_HOST"), "port": 19530},
+    )
+    retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
+
+    # Prompt template
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", SYSTEM_PROMPT + "\n\nContext:\n{context}"),
+        ("human", "{question}"),
+    ])
+
+    # Chain: retrieve → format → prompt → llm → parse
+    chain = (
+        {"context": retriever, "question": RunnablePassthrough()}
+        | prompt
+        | llm
+        | StrOutputParser()
+    )
+    return chain
+----
+
+== The FastAPI Endpoint
+
+Open `app/main.py`:
+
+[source,python]
+----
+from fastapi import FastAPI
+from pydantic import BaseModel
+from jadran.rag import build_rag_chain
+import time
+
+app = FastAPI(title="Jadran Air Assistant")
+rag_chain = build_rag_chain()
+
+class AskRequest(BaseModel):
+    question: str
+    collection: str = "jadranair_policies"
+
+class AskResponse(BaseModel):
+    answer: str
+    duration_ms: int
+
+@app.post("/api/ask", response_model=AskResponse)
+async def ask(req: AskRequest):
+    start = time.time()
+    answer = rag_chain.invoke(req.question)
+    return AskResponse(
+        answer=answer,
+        duration_ms=int((time.time() - start) * 1000)
+    )
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+----
+
+== Build and Deploy
+
+[source,bash]
+----
+oc apply -f manifests/03-app-deployment.yaml
+oc rollout status deployment/jadranair-app -w
+----
+
+== Test the RAG Endpoint
+
+[source,bash]
+----
+APP_URL=https://$(oc get route jadranair-app -o jsonpath='{.spec.host}')
+
+curl -s -X POST "$APP_URL/api/ask" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Is a passenger entitled to EU261 compensation for a 3-hour delay on a Zagreb to London flight caused by a technical fault?"}' \
+  | jq .
+----
+
+[NOTE]
+====
+*Checkpoint* — The app now answers questions grounded in Jadran Air's actual policy documents.
+The answer will cite the correct compensation band (€400 for routes over 1500km) because it retrieved the relevant EU261 clause — not because the model remembered it from training.
+====
+
+---
+
+xref:05-mcp-overview.adoc[Start Module 5: Agentic / MCP →]

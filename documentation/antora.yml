@@ -1,0 +1,6 @@
+name: wsc-open-ai-workshop
+title: "From Laptop to Production: Open Source AI on Kubernetes"
+version: main
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

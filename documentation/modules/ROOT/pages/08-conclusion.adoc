@@ -1,0 +1,119 @@
+= 8.1 Conclusion & Thank You
+
+You shipped it.
+
+Jadran Air now has a production-capable AI customer service assistant running on Kubernetes.
+
+== What You Built
+
+[cols="1,3",options="header"]
+|===
+| Module | What You Delivered
+
+| 1. vLLM
+| Multi-user inference server with OpenAI-compatible API on Kubernetes
+
+| 2. Benchmarking
+| GuideLLM benchmark proving 3s TTFT SLA at 20 concurrent users; quantization tuning
+
+| 3. Prompting
+| System prompt, few-shot examples, JSON extraction, injection defences
+
+| 4. RAG
+| Milvus vector store loaded with Jadran Air policy + booking data; LangChain + FastAPI app
+
+| 5. Agent / MCP
+| MCP-powered agent handling flight changes, delay notifications, and baggage claims end-to-end
+
+| 6. Testing
+| Promptfoo test suite with semantic similarity and LLM-rubric assertions
+
+| 7. CI/CD
+| Tekton pipeline gating deployment on Promptfoo test results
+|===
+
+== The Local-to-Production Path
+
+[source,python]
+----
+# Local development (Ollama)
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+# Production (vLLM on OpenShift)
+client = OpenAI(base_url=os.getenv("VLLM_URL") + "/v1", api_key="unused")
+----
+
+One environment variable. Everything else is identical.
+
+== Everything Used Today Is Open Source
+
+[cols="1,1,2",options="header"]
+|===
+| Technology | License | Learn More
+
+| vLLM
+| Apache 2.0
+| https://docs.vllm.ai
+
+| GuideLLM
+| Apache 2.0
+| https://github.com/neuralmagic/guidellm
+
+| Milvus
+| Apache 2.0
+| https://milvus.io
+
+| LangChain
+| MIT
+| https://python.langchain.com
+
+| LangGraph
+| MIT
+| https://langchain-ai.github.io/langgraph
+
+| Granite 3.3
+| Apache 2.0
+| https://huggingface.co/ibm-granite
+
+| MCP
+| MIT
+| https://modelcontextprotocol.io
+
+| Promptfoo
+| MIT
+| https://promptfoo.dev
+
+| Tekton
+| Apache 2.0
+| https://tekton.dev
+|===
+
+== Take the Repo Home
+
+[source,bash]
+----
+git clone https://github.com/your-org/wsc-open-ai-workshop
+----
+
+The README has full local-dev instructions using Ollama. No GPU required.
+
+== What to Explore Next
+
+* *lm-eval* — standardised benchmarks for measuring model quality on domain tasks
+* *InstructLab* — fine-tune a model on Jadran Air-specific data for even better accuracy
+* *OpenShift AI model registry* — version and promote models through environments
+* *llm-d* — distributed inference for large models across multiple nodes
+* *OpenTelemetry* — trace every LLM call for production observability
+
+== Thank You
+
+Thanks for spending the day in Opatija with us.
+
+The tools change fast. The principles don't:
+own your model, measure before you ship, test before you deploy, build on open standards.
+
+See you next year.
+
+---
+
+xref:index.adoc[← Back to Overview]

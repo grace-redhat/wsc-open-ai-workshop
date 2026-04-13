@@ -1,0 +1,92 @@
+= From Laptop to Production: Open Source AI on Kubernetes
+:page-layout: home
+
+[.text-center]
+*Web Summer Camp 2026 · Opatija, Croatia* +
+Full-day hands-on workshop · Kubernetes infrastructure provided · Just bring your laptop
+
+== Workshop Overview
+
+Welcome! This workshop answers the question every developer asks after their first successful local AI demo:
+
+[quote]
+____
+I've got Ollama running on my laptop and it's impressive. How do I get this into production?
+____
+
+We follow *Jadran Air*, a fictional Croatian airline, as it adds AI to its existing Python customer service platform — handling flight changes, delay notifications, baggage claims, and policy questions.
+
+== Timetable
+
+[cols="1,3,1,4",options="header"]
+|===
+| Time | Module | Type | Topics
+
+| 09:00–09:20
+| Intro & scenario
+| Presentation
+| Why this matters, architecture overview
+
+| 09:20–10:15
+| 1. Deploy vLLM
+| Hands-on
+| OpenShift, vLLM, model serving, API test
+
+| 10:15–11:00
+| 2. Benchmark & tune
+| Hands-on
+| GuideLLM, throughput, quantization
+
+| 11:00–11:30
+| 3. Prompting
+| Hands-on
+| System prompts, zero/few-shot, playground
+
+| 11:30–12:00
+| Break
+| —
+| Lunch on the Adriatic
+
+| 12:00–13:00
+| 4. RAG pipeline
+| Hands-on
+| Milvus, embeddings, LangChain, FastAPI
+
+| 13:00–13:45
+| 5. Agentic / MCP
+| Hands-on
+| Tool calling, MCP server, agent loop
+
+| 13:45–14:15
+| 6. Model Testing
+| Hands-on
+| Promptfoo test suite, regression testing
+
+| 14:15–14:30
+| 7. CI/CD
+| Hands-on
+| Tekton pipeline, gate on test results
+
+| 14:30–14:45
+| Wrap-up
+| Presentation
+| Takeaways, next steps
+|===
+
+== Prerequisites
+
+* Comfortable with Python
+* Basic REST API knowledge
+* Familiarity with the command line
+* No prior AI/ML experience needed
+
+== Infrastructure
+
+Red Hat is providing a shared OpenShift cluster. Every attendee gets a pre-provisioned namespace. Credentials at the start of the session.
+
+[NOTE]
+====
+You do *not* need a GPU, a cloud account, or any local model runtime.
+====
+
+xref:00-intro.adoc[Let's get started →]

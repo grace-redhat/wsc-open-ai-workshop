@@ -1,0 +1,137 @@
+= 3.1 Prompt Engineering Basics
+
+Before wiring the model into the app, you need to understand how to talk to it reliably.
+Prompt engineering is the fastest and cheapest way to shape model behaviour — no fine-tuning, no extra data, just well-structured text.
+
+== Why Prompting Matters for Jadran Air
+
+The same model can produce wildly different outputs depending on how you ask.
+Given "a flight is delayed", it might:
+
+* Write a sympathetic customer email ✓
+* Write a terse internal ops note ✓
+* Speculate about reasons for the delay ✗
+* Make up a compensation amount ✗
+
+The system prompt is your lever for making the model behave consistently across all 80 call centre agents.
+
+== The Playground
+
+Your vLLM server exposes the same API as OpenAI.
+Open the in-browser playground by navigating to:
+
+[source,text]
+----
+https://$(oc get route vllm-server -o jsonpath='{.spec.host}')/docs
+----
+
+Or use `curl` directly from the terminal for all exercises in this module.
+
+== Key Parameters
+
+[cols="1,1,3",options="header"]
+|===
+| Parameter | Range | Effect
+
+| `temperature`
+| 0.0–1.0
+| 0 = deterministic/factual, 1 = creative/varied. Use 0.1 for customer comms.
+
+| `max_tokens`
+| 1–8192
+| Cap on output length. Set to 300 for emails, 50 for single-line answers.
+
+| `top_p`
+| 0.0–1.0
+| Nucleus sampling. Leave at 1.0 unless you need to reduce repetition.
+|===
+
+== Exercise 1: Zero-Shot Prompting
+
+No examples, just a clear instruction.
+
+[source,bash]
+----
+curl -s $VLLM_URL/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "granite-3.3-8b-instruct",
+    "temperature": 0.1,
+    "max_tokens": 150,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a customer service agent for Jadran Air. Be polite, concise, and factual. Never make up flight times or compensation amounts."
+      },
+      {
+        "role": "user",
+        "content": "Flight JD-318 Split to Frankfurt is delayed by 3 hours. Write a one-paragraph customer notification."
+      }
+    ]
+  }' | jq -r '.choices[0].message.content'
+----
+
+Run this twice. Notice the output varies slightly — this is expected at temperature 0.1.
+At temperature 0 it would be near-identical each time.
+
+== Exercise 2: Few-Shot Prompting
+
+Provide examples of the format you want.
+
+[source,bash]
+----
+curl -s $VLLM_URL/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "granite-3.3-8b-instruct",
+    "temperature": 0.1,
+    "max_tokens": 200,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a Jadran Air customer service classifier. Classify customer messages into exactly one category: FLIGHT_CHANGE, DELAY_QUERY, BAGGAGE_CLAIM, REFUND_REQUEST, or OTHER. Respond with only the category name."
+      },
+      {"role": "user", "content": "My bag never arrived at Dubrovnik, I filed a report yesterday."},
+      {"role": "assistant", "content": "BAGGAGE_CLAIM"},
+      {"role": "user", "content": "Can I move my seat to an earlier flight tomorrow morning?"},
+      {"role": "assistant", "content": "FLIGHT_CHANGE"},
+      {"role": "user", "content": "Why is my flight still showing on time when I can see the plane has not landed?"}
+    ]
+  }' | jq -r '.choices[0].message.content'
+----
+
+The two examples (few-shot) train the model on your exact format without any fine-tuning.
+
+== Exercise 3: Controlling Tone and Format
+
+[source,bash]
+----
+curl -s $VLLM_URL/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "granite-3.3-8b-instruct",
+    "temperature": 0.1,
+    "max_tokens": 200,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a Jadran Air customer service agent. Respond in formal Croatian. Structure your response as: (1) acknowledgement, (2) current status, (3) next steps. Be concise."
+      },
+      {
+        "role": "user",
+        "content": "I missed my connecting flight JD-541 because JD-318 was late. What do I do?"
+      }
+    ]
+  }' | jq -r '.choices[0].message.content'
+----
+
+[NOTE]
+====
+*Key takeaway:* The system prompt sets the persona, language, format, and constraints.
+Everything in the system prompt is applied to every user message.
+The more specific you are, the more consistent your outputs.
+====
+
+---
+
+xref:03-prompting-advanced.adoc[Next: Advanced Prompting →]

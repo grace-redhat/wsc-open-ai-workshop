@@ -1,0 +1,69 @@
+= 4.2 Embeddings & Milvus
+
+Let's verify ingestion and understand the setup before wiring the Python app.
+
+== Open the Verification Notebook
+
+Navigate to the *OpenShift AI Dashboard* URL from your credential slip.
+Open your pre-created workbench, then open `04-verify-rag.ipynb`.
+
+== Run the Similarity Search Cell
+
+[source,python]
+----
+from pymilvus import connections, Collection
+import requests, os
+
+connections.connect(host=os.getenv("MILVUS_HOST", "localhost"), port=19530)
+
+def embed(text):
+    r = requests.post(f"{os.getenv('EMBED_URL')}/v1/embeddings",
+        json={"model": "nomic-embed-text", "input": text})
+    return r.json()["data"][0]["embedding"]
+
+# Search the policy collection
+collection = Collection("jadranair_policies")
+collection.load()
+
+results = collection.search(
+    data=[embed("EU261 compensation 3 hour delay domestic route")],
+    anns_field="embedding",
+    param={"metric_type": "COSINE", "params": {"ef": 64}},
+    limit=3,
+    output_fields=["text", "source_file"]
+)
+
+for hit in results[0]:
+    print(f"Score: {hit.score:.4f} | {hit.entity.get('source_file')}")
+    print(hit.entity.get("text")[:300])
+    print()
+----
+
+You should see three policy chunks with EU261 content, all scoring above 0.80.
+
+== Try a Booking Query
+
+[source,python]
+----
+collection = Collection("jadranair_bookings")
+collection.load()
+
+results = collection.search(
+    data=[embed("passenger booking Zagreb London JD-421")],
+    anns_field="embedding",
+    param={"metric_type": "COSINE", "params": {"ef": 64}},
+    limit=3,
+    output_fields=["text", "pnr", "route"]
+)
+
+for hit in results[0]:
+    print(f"PNR: {hit.entity.get('pnr')} | Route: {hit.entity.get('route')}")
+    print(hit.entity.get("text")[:200])
+    print()
+----
+
+Note your Milvus host and collection names — you will add them to the app config next.
+
+---
+
+xref:04-langchain.adoc[Next: LangChain (Python) →]

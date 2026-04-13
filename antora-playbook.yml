@@ -1,0 +1,20 @@
+site:
+  title: "From Laptop to Production: Open Source AI on Kubernetes"
+  url: https://your-org.github.io/wsc-open-ai-workshop
+  start_page: wsc-open-ai-workshop::index.adoc
+
+content:
+  sources:
+    - url: .
+      branches: HEAD
+      start_path: documentation
+
+ui:
+  bundle:
+    url: https://github.com/redhat-scholars/course-ui/releases/latest/download/ui-bundle.zip
+    snapshot: true
+
+asciidoc:
+  attributes:
+    page-pagination: true
+    experimental: true

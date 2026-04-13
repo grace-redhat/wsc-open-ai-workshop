@@ -1,0 +1,187 @@
+---
+# Milvus standalone (suitable for workshop / prototype)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: milvus
+  labels:
+    app: milvus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: milvus
+  template:
+    metadata:
+      labels:
+        app: milvus
+    spec:
+      containers:
+        - name: milvus
+          image: milvusdb/milvus:v2.4.9
+          args: ["milvus", "run", "standalone"]
+          env:
+            - name: ETCD_USE_EMBED
+              value: "true"
+            - name: ETCD_DATA_DIR
+              value: "/var/lib/milvus/etcd"
+            - name: COMMON_STORAGETYPE
+              value: "local"
+          ports:
+            - containerPort: 19530
+              name: grpc
+            - containerPort: 9091
+              name: http
+          volumeMounts:
+            - name: milvus-data
+              mountPath: /var/lib/milvus
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9091
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "2Gi"
+            limits:
+              cpu: "2"
+              memory: "4Gi"
+      volumes:
+        - name: milvus-data
+          persistentVolumeClaim:
+            claimName: milvus-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: milvus-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: milvus-service
+spec:
+  selector:
+    app: milvus
+  ports:
+    - name: grpc
+      port: 19530
+      targetPort: 19530
+    - name: http
+      port: 9091
+      targetPort: 9091
+---
+# Embedding model server (nomic-embed-text via vLLM)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embed-server
+  labels:
+    app: embed-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: embed-server
+  template:
+    metadata:
+      labels:
+        app: embed-server
+    spec:
+      containers:
+        - name: vllm-embed
+          image: vllm/vllm-openai:v0.6.6
+          args:
+            - "--model"
+            - "nomic-ai/nomic-embed-text-v1.5"
+            - "--served-model-name"
+            - "nomic-embed-text"
+            - "--task"
+            - "embed"
+            - "--trust-remote-code"
+          ports:
+            - containerPort: 8000
+              name: http
+          resources:
+            limits:
+              nvidia.com/gpu: "1"
+            requests:
+              nvidia.com/gpu: "1"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 45
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: embed-server
+spec:
+  selector:
+    app: embed-server
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Manifest ingestion job
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: manifest-ingest
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: wait-for-milvus
+          image: curlimages/curl:8.5.0
+          command:
+            - sh
+            - -c
+            - |
+              until curl -sf http://milvus-service:9091/healthz; do
+                echo "Waiting for Milvus..."; sleep 5
+              done
+              until curl -sf http://embed-server:8000/health; do
+                echo "Waiting for embed server..."; sleep 5
+              done
+      containers:
+        - name: ingest
+          image: ghcr.io/your-org/wsc-ingest:latest
+          env:
+            - name: MILVUS_HOST
+              value: "milvus-service"
+            - name: MILVUS_PORT
+              value: "19530"
+            - name: EMBED_URL
+              value: "http://embed-server:8000"
+            - name: COLLECTION_NAME
+              value: "cargo_manifests"
+            - name: DATA_PATH
+              value: "/data/manifests"
+          volumeMounts:
+            - name: manifest-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+      volumes:
+        - name: manifest-data
+          configMap:
+            name: jadran-manifests

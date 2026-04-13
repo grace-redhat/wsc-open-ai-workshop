@@ -1,0 +1,53 @@
+= 2.1 Why Benchmark?
+
+You have a running model.
+But how do you know it can handle your production load?
+How many concurrent users can it serve at acceptable latency?
+What does INT4 quantization cost you in quality?
+
+Without answers to these questions, you are guessing.
+Shipping a model to production without benchmarking is like deploying a new database schema without load testing.
+
+== Key Metrics
+
+[cols="1,3",options="header"]
+|===
+| Metric | What it tells you
+
+| Tokens per second (TPS)
+| Raw throughput — how much work the server can do in total
+
+| Time to first token (TTFT)
+| Perceived latency — how long the user waits before seeing output
+
+| Inter-token latency (ITL)
+| Streaming smoothness — how choppy or fluid the response feels
+
+| Requests per second (RPS)
+| Concurrency capacity at your target SLA
+|===
+
+== The Jadran Requirement
+
+Jadran's customer service team has told us:
+
+* Response must start appearing within *3 seconds* (TTFT < 3s)
+* The system must handle *20 concurrent users* during peak morning hours
+
+We will verify these hold — and tune until they do — before calling the system production-ready.
+
+== GuideLLM
+
+GuideLLM is an open source benchmarking tool built specifically for vLLM-style servers.
+It sweeps through concurrency levels automatically and produces throughput/latency profiles.
+
+Key advantages over generic HTTP load testing tools:
+
+* Understands token-level metrics (not just HTTP response time)
+* Generates realistic prompt/completion distributions
+* Integrates directly with vLLM's `/v1/chat/completions` endpoint
+* Produces reproducible, comparable reports across model changes
+
+---
+
+xref:02-guidellm.adoc[Next: Run GuideLLM →]

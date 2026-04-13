@@ -1,0 +1,36 @@
+* xref:index.adoc[Overview]
+** xref:00-intro.adoc[Welcome]
+** xref:00-scenario.adoc[The Scenario]
+** xref:00-architecture.adoc[Architecture]
+
+* xref:01-lab-setup.adoc[1. Deploying Models]
+** xref:01-lab-setup.adoc[1.1 Lab Setup]
+** xref:01-vllm-deploy.adoc[1.2 Deploy vLLM]
+** xref:01-vllm-verify.adoc[1.3 Verify Inference]
+
+* xref:02-benchmark-intro.adoc[2. Benchmarking]
+** xref:02-benchmark-intro.adoc[2.1 Why Benchmark?]
+** xref:02-guidellm.adoc[2.2 Run GuideLLM]
+** xref:02-tune.adoc[2.3 Tune & Quantize]
+
+* xref:03-prompting.adoc[3. Prompting & the Playground]
+** xref:03-prompting.adoc[3.1 Prompt Engineering Basics]
+** xref:03-prompting-advanced.adoc[3.2 Advanced Prompting]
+
+* xref:04-rag-pipeline.adoc[4. RAG in Your App]
+** xref:04-rag-pipeline.adoc[4.1 RAG Pipeline]
+** xref:04-embeddings.adoc[4.2 Embeddings & Milvus]
+** xref:04-langchain.adoc[4.3 LangChain (Python)]
+
+* xref:05-mcp-overview.adoc[5. Agentic / MCP]
+** xref:05-mcp-overview.adoc[5.1 MCP Overview]
+** xref:05-mcp-build.adoc[5.2 Build an Agent]
+
+* xref:06-testing.adoc[6. Model Testing]
+** xref:06-testing.adoc[6.1 Testing with Promptfoo]
+
+* xref:07-cicd.adoc[7. CI/CD with Tekton]
+** xref:07-cicd.adoc[7.1 Tekton Pipeline]
+
+* xref:08-conclusion.adoc[8. Wrap-up]
+** xref:08-conclusion.adoc[8.1 Conclusion]
